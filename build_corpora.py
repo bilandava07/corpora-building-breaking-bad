@@ -1,27 +1,77 @@
 import json
+from pathlib import Path
+from enum import Enum
 from args_parser import parse_arguments
+import re
 
-SEPARATOR_WIDTH = 90
+SEPARATOR_WIDTH = 80
 
-# iterate over keys
+class ExtractionOption(Enum):
+    ALL_TAGGED = "all_tagged"
+    ONLY_WALTER_UNTAGGED = "only_walter_untagged"
+    EXCEPT_WALTER_UNTAGGED = "all_except_walter_untagged"
 
-# each key contains a dict 
+
+def write_to_file(file_path : Path, data : str):
+    file_path.parent.mkdir(parents=True, exist_ok=True)   # create if doesn't exist
+    with open(file_path, 'w') as file:
+        file.write(data)
+
+    print(f"Saved to: {file_path}")
 
 
-# data.get("key_name", {}) 
+def extract_corpus_data(speech_segments : list[dict], extraction_option: ExtractionOption) -> str:
+    corpus = ""
+
+    last_speaker = ""
+
+    for segment in speech_segments:
+        speaker = segment["speaker"]
+        text_to_add = ""
+
+        if extraction_option is ExtractionOption.ONLY_WALTER_UNTAGGED:
+            if speaker == "Walter White":
+                text_to_add += segment["text"]
+
+        elif extraction_option is ExtractionOption.EXCEPT_WALTER_UNTAGGED:
+            if speaker != "Walter White":
+                text_to_add += segment["text"]
+
+        elif extraction_option is ExtractionOption.ALL_TAGGED:
+            if speaker != last_speaker:
+                text_to_add += f"[{speaker}]: " + segment["text"]
+            else:
+                text_to_add += segment["text"]
+
+            last_speaker = speaker
+
+        # < anything here > is removed
+        text_to_add = re.sub(r"<.*?>", "", text_to_add)
+
+        # one or more spaces replaces with just one
+        text_to_add = re.sub(r"\s+", " ", text_to_add)
+
+        text_to_add = text_to_add.strip()
+
+        if text_to_add:
+            text_to_add += " "
+            corpus += text_to_add
+
+    return corpus
+
+
+def build_corpus(
+    speech_segments : list[dict],
+    extraction_option: ExtractionOption,
+    output_path: Path
+    ):
+
+    corpus = extract_corpus_data(speech_segments, extraction_option)
+    write_to_file(output_path, corpus)
+
 
 def print_separator():
     print("-" * SEPARATOR_WIDTH)
-
-
-def list_dict_contents(dict_to_list):
-    if not dict_to_list:
-        return
-    else:
-        for key in dict_to_list:
-            print(key)
-            list_dict_contents(dict_to_list.get(key, {}))
-
 
 
 def main(args):
@@ -33,37 +83,44 @@ def main(args):
 
     seasons = data["seasons"]
 
+
+
     for season in seasons:
         season_id = season["id"]
+        season_dir_name = f"S{season_id:02}"
 
         # Only process the seasons the user specified in the args
         if season_id not in seasons_to_process:
             continue
 
-        print_separator()
-        print(f"Processing season: {season_id}")
-        print_separator()
-
-
         for episode in season["episodes"]:
 
-            print(f"Episode: {episode["id"]}")
+            episode_name = f"{season_dir_name}E{episode['id']:02}.txt"
+
+            out_dir = Path(__file__).parent / "data" / "corpora" / season_dir_name
 
             speech_segments = episode["data"]["speech_segments"]
 
-            corpus = ""
+            # Walter only
+            build_corpus(
+                speech_segments,
+                ExtractionOption.ONLY_WALTER_UNTAGGED,
+                out_dir / ExtractionOption.ONLY_WALTER_UNTAGGED.value / Path(episode_name)
+                )
 
-            for segment in speech_segments:
-                if segment["speaker"] == "Walter White":
-                    corpus += segment["text"] + " "
+            # All except walter
+            build_corpus(
+                speech_segments,
+                ExtractionOption.EXCEPT_WALTER_UNTAGGED,
+                out_dir / ExtractionOption.EXCEPT_WALTER_UNTAGGED.value / Path(episode_name)
+                )
 
-            print_separator()
-            print(corpus)
-            print_separator()
-
-
-
-
+            # All tagged
+            build_corpus(
+                speech_segments,
+                ExtractionOption.ALL_TAGGED,
+                out_dir / ExtractionOption.ALL_TAGGED.value / Path(episode_name)
+                )
 
 
 
