@@ -19,6 +19,26 @@ def write_to_file(file_path : Path, data : str):
 
     print(f"Saved to: {file_path}")
 
+def speaker_tag(name: str) -> str:
+    ''' Slugify and uppercase the speaker tag so that SketchEngine does not pick it up'''
+    slug = re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_").upper()
+    return f"[{slug}]: " 
+
+def clean_dialogue_text(input_text: str) -> str:
+    # < anything  > is removed
+    input_text = re.sub(r"<.*?>", "", input_text)
+
+    # one or more spaces replaces with just one
+    input_text = re.sub(r"\s+", " ", input_text)
+
+    # fix the " Hello <> ?" " Hello ?" problem
+    input_text = re.sub(r"\s+(?P<punctuation_mark>[?.!:;,])", r"\g<punctuation_mark>", input_text)
+
+    input_text = input_text.strip()
+
+    return input_text
+
+
 
 def extract_corpus_data(speech_segments : list[dict], extraction_option: ExtractionOption) -> str:
     corpus = ""
@@ -26,36 +46,31 @@ def extract_corpus_data(speech_segments : list[dict], extraction_option: Extract
     last_speaker = ""
 
     for segment in speech_segments:
+
+        text_to_add = clean_dialogue_text(segment["text"])
+
+        if not text_to_add:
+            continue
+
+        text_to_add += " " 
+
         speaker = segment["speaker"]
-        text_to_add = ""
 
         if extraction_option is ExtractionOption.ONLY_WALTER_UNTAGGED:
             if speaker == "Walter White":
-                text_to_add += segment["text"]
+                corpus += text_to_add
 
         elif extraction_option is ExtractionOption.EXCEPT_WALTER_UNTAGGED:
             if speaker != "Walter White":
-                text_to_add += segment["text"]
+                corpus += text_to_add
 
         elif extraction_option is ExtractionOption.ALL_TAGGED:
             if speaker != last_speaker:
-                text_to_add += f"[{speaker}]: " + segment["text"]
+                corpus += speaker_tag(speaker) + text_to_add
             else:
-                text_to_add += segment["text"]
+                corpus += text_to_add
 
             last_speaker = speaker
-
-        # < anything here > is removed
-        text_to_add = re.sub(r"<.*?>", "", text_to_add)
-
-        # one or more spaces replaces with just one
-        text_to_add = re.sub(r"\s+", " ", text_to_add)
-
-        text_to_add = text_to_add.strip()
-
-        if text_to_add:
-            text_to_add += " "
-            corpus += text_to_add
 
     return corpus
 
