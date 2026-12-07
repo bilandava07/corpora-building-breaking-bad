@@ -121,3 +121,6 @@ venv.bak/
 
 # Ignore the original  Serial Speakers repo (cloned here for convenience)
 /decrypt-repo
+
+# Subtitles, decrypted dialogue and generated corpora (copyrighted)
+/data
