@@ -10,6 +10,8 @@ class ExtractionOption(Enum):
     ALL_TAGGED = "all_tagged"
     ONLY_WALTER_UNTAGGED = "only_walter_untagged"
     EXCEPT_WALTER_UNTAGGED = "all_except_walter_untagged"
+    ALL_TAGGED_WALTER_WORDS_REMOVED = "all_tagged_walter_words_removed"
+
 
 
 def write_to_file(file_path : Path, data : str):
@@ -72,6 +74,19 @@ def extract_corpus_data(speech_segments : list[dict], extraction_option: Extract
 
             last_speaker = speaker
 
+        elif extraction_option is ExtractionOption.ALL_TAGGED_WALTER_WORDS_REMOVED:
+            if speaker != last_speaker:
+                # replace Walter's actual words, while preserving the speaker tag
+                # (used for pronouns searches of other presentation such you are or he is)
+                if speaker == "Walter White":
+                    text_to_add = "[...] "
+                corpus += speaker_tag(speaker) + text_to_add
+            else:
+                if speaker != "Walter White":
+                    corpus += text_to_add
+
+            last_speaker = speaker
+
     return corpus
 
 
@@ -97,8 +112,6 @@ def main(args):
     seasons_to_process = args.seasons
 
     seasons = data["seasons"]
-
-
 
     for season in seasons:
         season_id = season["id"]
@@ -138,23 +151,16 @@ def main(args):
                 )
 
 
+            # All tagged with Walter's lines replaced
+            build_corpus(
+                speech_segments,
+                ExtractionOption.ALL_TAGGED_WALTER_WORDS_REMOVED,
+                out_dir / ExtractionOption.ALL_TAGGED_WALTER_WORDS_REMOVED.value / Path(episode_name)
+                )
+
+
 
     #list_dict_contents(data)
-
-
-
-# Walter ONLY untagged
-
-
-# ALL EXCEPT Walter untagged
-
-
-
-# All tagged 
-
-
-
-
 
 if __name__ == '__main__':
     args = parse_arguments()

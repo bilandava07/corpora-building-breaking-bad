@@ -34,15 +34,6 @@ def parse_arguments():
     )
 
 
-    parser.add_argument(
-        "-pt",
-        "--preserve-tags",
-        action="store_true",
-        default=False,
-        help="Set to True to preserve the character tags in the output file"
-    )
-
-
     arguments_parsed = parser.parse_args()
     return arguments_parsed
 
